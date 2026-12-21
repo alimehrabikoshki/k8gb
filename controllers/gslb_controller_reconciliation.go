@@ -131,7 +131,7 @@ func (r *GslbReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 	}
 
 	// == Reference resolution ==
-	refResolver, err := refresolver.New(gslb, r.Client)
+	refResolver, err := refresolver.New(ctx, gslb, r.Client)
 	if err != nil {
 		m.IncrementError(gslb)
 		errorMsg := fmt.Sprintf("error resolving references (%s)", err)

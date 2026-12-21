@@ -24,6 +24,7 @@ import (
 	k8gbv1beta1io "github.com/k8gb-io/k8gb/api/v1beta1io"
 	"github.com/k8gb-io/k8gb/controllers/utils"
 	"github.com/stretchr/testify/assert"
+	netv1 "k8s.io/api/networking/v1"
 )
 
 func TestGetServers(t *testing.T) {
@@ -92,6 +93,16 @@ func TestGetServers(t *testing.T) {
 			assert.Equal(t, test.expectedServers, servers)
 		})
 	}
+}
+
+func TestGetServersRejectsMissingHTTP(t *testing.T) {
+	resolver := ReferenceResolver{ingress: &netv1.Ingress{
+		Spec: netv1.IngressSpec{Rules: []netv1.IngressRule{{Host: "admin.other.example.com"}}},
+	}}
+
+	servers, err := resolver.GetServers()
+	assert.ErrorContains(t, err, `ingress rule for host "admin.other.example.com" has no HTTP configuration`)
+	assert.Nil(t, servers)
 }
 
 func TestGetGslbExposedIPs(t *testing.T) {

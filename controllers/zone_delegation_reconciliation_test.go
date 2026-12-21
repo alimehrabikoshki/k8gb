@@ -125,7 +125,7 @@ func TestZoneDelegationReconcileCoreDNSAddresses(t *testing.T) {
 			ips := ipresolver.NewResolver(&config, kube, query)
 			logger := zerolog.Nop()
 			reconciler := &ZoneDelegationReconciler{
-				Client: kube, Config: &config, Logger: &logger, IPResolver: ips,
+				Client: kube, APIReader: kube, Config: &config, Logger: &logger, IPResolver: ips,
 				ZoneService: zones.NewZoneDelegationImpl(kube, kube, &config, ips),
 				DNSProvider: dns.NewExternalDNS(ctx, kube, config),
 			}

@@ -28,6 +28,7 @@ import (
 	netv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
@@ -74,6 +75,8 @@ func (r *GslbReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			return reconcileRequests
 		})
 
+	zoneDelegationMapHandler := zoneDelegationHandler(r.Logger, mgr.GetClient(), &k8gbv1beta1io.GslbList{})
+
 	ingressMapHandler := handler.EnqueueRequestsFromMapFunc(
 		func(_ context.Context, a client.Object) []reconcile.Request {
 			return r.GslbIngressHandler.Handle(a)
@@ -86,19 +89,28 @@ func (r *GslbReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&externaldnsApi.DNSEndpoint{}).
 		Watches(&discov1.EndpointSlice{}, endpointMapHandler).
 		Watches(&netv1.Ingress{}, ingressMapHandler).
-		WithEventFilter(predicate.Funcs{
-			UpdateFunc: func(e event.TypedUpdateEvent[client.Object]) bool {
-				if e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() {
-					return true
-				}
-
-				// Ignore reconciliation in case nothing has changed in k8gb annotations
-				oldAnnotations := e.ObjectOld.GetAnnotations()
-				newAnnotations := e.ObjectNew.GetAnnotations()
-				reconcile := !utils.EqualPredefinedAnnotations(oldAnnotations, newAnnotations, k8gbAnnotations...)
-
-				return reconcile
-			},
-		}).
+		Watches(&k8gbv1beta1io.ZoneDelegation{}, zoneDelegationMapHandler, builder.WithPredicates(zoneDelegationChanged())).
+		WithEventFilter(gslbEventFilter()).
 		Complete(r)
+}
+
+func gslbEventFilter() predicate.Funcs {
+	return predicate.Funcs{
+		UpdateFunc: func(e event.TypedUpdateEvent[client.Object]) bool {
+			if e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() {
+				return true
+			}
+
+			if _, ok := e.ObjectNew.(*k8gbv1beta1io.ZoneDelegation); ok {
+				return true
+			}
+
+			// Ignore reconciliation in case nothing has changed in k8gb annotations
+			oldAnnotations := e.ObjectOld.GetAnnotations()
+			newAnnotations := e.ObjectNew.GetAnnotations()
+			reconcile := !utils.EqualPredefinedAnnotations(oldAnnotations, newAnnotations, k8gbAnnotations...)
+
+			return reconcile
+		},
+	}
 }

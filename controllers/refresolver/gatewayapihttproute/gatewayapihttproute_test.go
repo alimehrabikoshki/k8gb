@@ -140,7 +140,7 @@ func TestHTTPRouteParentedToListenerSet(t *testing.T) {
 	gslb := utils.FileToGSLB("./testdata/gslb_gatewayapi_httproute_listenerset.yaml")
 
 	// act
-	resolver, err := NewReferenceResolver(gslb, cl)
+	resolver, err := NewReferenceResolver(t.Context(), gslb, cl)
 	require.NoError(t, err)
 	IPs, err := resolver.GetGslbExposedIPs(map[string]string{}, utils.DNSList{})
 

@@ -459,6 +459,10 @@
                     "type": "integer",
                     "minimum": 0
                 },
+                "zoneDelegationPublishRetrySeconds": {
+                    "type": "integer",
+                    "minimum": 1
+                },
                 "nsRecordTTL": {
                     "type": "integer",
                     "minimum": 0

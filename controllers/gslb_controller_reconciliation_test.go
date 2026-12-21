@@ -302,7 +302,7 @@ func TestFilterServersByZoneDelegationsFromHostnameAnnotation(t *testing.T) {
 			}
 			k8sClient := fake.NewClientBuilder().WithObjects(service).Build()
 
-			serviceResolver, err := lbservice.NewReferenceResolver(gslb, k8sClient)
+			serviceResolver, err := lbservice.NewReferenceResolver(t.Context(), gslb, k8sClient)
 			assert.NoError(t, err)
 			servers, err := serviceResolver.GetServers()
 			assert.NoError(t, err)

@@ -142,6 +142,7 @@ first. Security remediation and release verification are tracked in
 | k8gb.serviceMonitor | object | `{"enabled":false}` | enable ServiceMonitor |
 | k8gb.tolerations | list | `[]` | Tolerations to apply to the k8gb operator deployment for example:   tolerations:   - key: foo.bar.com/role     operator: Equal     value: master     effect: NoSchedule |
 | k8gb.validatingAdmissionPolicy | object | `{"enabled":false}` | enable validating admission policies |
+| k8gb.zoneDelegationPublishRetrySeconds | int | `5` | Delay in seconds between checks while a ZoneDelegation waits for Gslb records; also limits each Gslb reference lookup |
 | k8gb.zoneDelegationReconcileRequeueSeconds | int | `300` | ZoneDelegation reconcile time in seconds |
 | k8gb.zoneDelegationRecoverySeconds | int | `60` | ZoneDelegation reconcile recovery time in seconds |
 | openshift.enabled | bool | `false` | Install OpenShift specific RBAC |

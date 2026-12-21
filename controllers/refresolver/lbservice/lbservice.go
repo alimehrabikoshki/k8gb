@@ -38,8 +38,8 @@ type ReferenceResolver struct {
 }
 
 // NewReferenceResolver creates a new reference resolver for LoadBalancer services
-func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
-	serviceList, err := getGslbServiceRef(gslb, k8sClient)
+func NewReferenceResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
+	serviceList, err := getGslbServiceRef(ctx, gslb, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 }
 
 // getGslbServiceRef resolves a Kubernetes Service resource referenced by the Gslb spec
-func getGslbServiceRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]corev1.Service, error) {
+func getGslbServiceRef(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]corev1.Service, error) {
 	query, err := queryopts.Get(gslb.Spec.ResourceRef, gslb.Namespace)
 	if err != nil {
 		return nil, err
@@ -71,10 +71,10 @@ func getGslbServiceRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]cor
 	switch query.Mode {
 	case queryopts.QueryModeGet:
 		var service = corev1.Service{}
-		err = k8sClient.Get(context.TODO(), *query.GetKey, &service)
+		err = k8sClient.Get(ctx, *query.GetKey, &service)
 		if err != nil {
 			if errors.IsNotFound(err) {
-				log.FromContext(context.TODO()).Info("Can't find referenced Service resource", "gslb", gslb.Name, "namespace", gslb.Namespace)
+				log.FromContext(ctx).Info("Can't find referenced Service resource", "gslb", gslb.Name, "namespace", gslb.Namespace)
 			}
 			return nil, err
 		}
@@ -82,10 +82,10 @@ func getGslbServiceRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]cor
 
 	case queryopts.QueryModeList:
 		var serviceList corev1.ServiceList
-		err = k8sClient.List(context.TODO(), &serviceList, query.ListOpts...)
+		err = k8sClient.List(ctx, &serviceList, query.ListOpts...)
 		if err != nil {
 			if errors.IsNotFound(err) {
-				log.FromContext(context.TODO()).Info("Can't find referenced Service resource", "gslb", gslb.Name, "namespace", gslb.Namespace)
+				log.FromContext(ctx).Info("Can't find referenced Service resource", "gslb", gslb.Name, "namespace", gslb.Namespace)
 			}
 			return nil, err
 		}

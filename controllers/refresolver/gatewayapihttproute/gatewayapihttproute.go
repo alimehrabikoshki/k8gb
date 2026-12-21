@@ -41,8 +41,8 @@ type ReferenceResolver struct {
 }
 
 // NewReferenceResolver creates a new reference resolver capable of understanding `networking.gateway.api/v1` resources
-func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
-	httpRouteList, err := getGslbHTTPRouteRef(gslb, k8sClient)
+func NewReferenceResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
+	httpRouteList, err := getGslbHTTPRouteRef(ctx, gslb, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 	httpRoute := httpRouteList[0]
 
 	httpRouteAdapter := NewHTTPRouteAdapter(&httpRoute)
-	gateway, err := gatewayapi.GetGateway(httpRouteAdapter, k8sClient)
+	gateway, err := gatewayapi.GetGateway(ctx, httpRouteAdapter, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 }
 
 // getGslbHTTPRouteRef resolves a Gateway API HTTPRoute resource referenced by the Gslb spec
-func getGslbHTTPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]gatewayapiv1.HTTPRoute, error) {
+func getGslbHTTPRouteRef(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]gatewayapiv1.HTTPRoute, error) {
 	query, err := queryopts.Get(gslb.Spec.ResourceRef, gslb.Namespace)
 	if err != nil {
 		return nil, err
@@ -74,7 +74,7 @@ func getGslbHTTPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]g
 	switch query.Mode {
 	case queryopts.QueryModeGet:
 		var httproute = gatewayapiv1.HTTPRoute{}
-		err = k8sClient.Get(context.TODO(), *query.GetKey, &httproute)
+		err = k8sClient.Get(ctx, *query.GetKey, &httproute)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -88,7 +88,7 @@ func getGslbHTTPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]g
 
 	case queryopts.QueryModeList:
 		httprouteList := &gatewayapiv1.HTTPRouteList{}
-		err = k8sClient.List(context.TODO(), httprouteList, query.ListOpts...)
+		err = k8sClient.List(ctx, httprouteList, query.ListOpts...)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().

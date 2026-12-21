@@ -44,8 +44,8 @@ type ReferenceResolver struct {
 }
 
 // NewReferenceResolver creates a new reference resolver capable of understanding `networking.istio.io/v1` resources
-func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
-	virtualServiceList, err := getGslbVirtualServiceRef(gslb, k8sClient)
+func NewReferenceResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
+	virtualServiceList, err := getGslbVirtualServiceRef(ctx, gslb, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -55,12 +55,12 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 	}
 	virtualService := virtualServiceList[0]
 
-	gateway, err := getGateway(virtualService, k8sClient)
+	gateway, err := getGateway(ctx, virtualService, k8sClient)
 	if err != nil {
 		return nil, err
 	}
 
-	lbService, err := getLbService(gateway, k8sClient)
+	lbService, err := getLbService(ctx, gateway, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 }
 
 // getGslbVirtualServiceRef resolves an istio virtual service resource referenced by the Gslb spec
-func getGslbVirtualServiceRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]*istio.VirtualService, error) {
+func getGslbVirtualServiceRef(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]*istio.VirtualService, error) {
 	query, err := queryopts.Get(gslb.Spec.ResourceRef, gslb.Namespace)
 	if err != nil {
 		return nil, err
@@ -81,7 +81,7 @@ func getGslbVirtualServiceRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client)
 	switch query.Mode {
 	case queryopts.QueryModeGet:
 		var virtualService = &istio.VirtualService{}
-		err = k8sClient.Get(context.TODO(), *query.GetKey, virtualService)
+		err = k8sClient.Get(ctx, *query.GetKey, virtualService)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -95,7 +95,7 @@ func getGslbVirtualServiceRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client)
 
 	case queryopts.QueryModeList:
 		virtualServiceList := &istio.VirtualServiceList{}
-		err = k8sClient.List(context.TODO(), virtualServiceList, query.ListOpts...)
+		err = k8sClient.List(ctx, virtualServiceList, query.ListOpts...)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -111,7 +111,7 @@ func getGslbVirtualServiceRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client)
 }
 
 // getGateway retrieves the istio gateway referenced by the istio virtual service
-func getGateway(virtualService *istio.VirtualService, k8sClient client.Client) (*istio.Gateway, error) {
+func getGateway(ctx context.Context, virtualService *istio.VirtualService, k8sClient client.Reader) (*istio.Gateway, error) {
 	var ingressGateways []string
 	for _, gateway := range virtualService.Spec.Gateways {
 		// count only dedicated ingress gateways
@@ -131,7 +131,7 @@ func getGateway(virtualService *istio.VirtualService, k8sClient client.Client) (
 	}
 
 	gateway := &istio.Gateway{}
-	err := k8sClient.Get(context.TODO(), types.NamespacedName{
+	err := k8sClient.Get(ctx, types.NamespacedName{
 		Namespace: gatewayNamespace,
 		Name:      gatewayName,
 	}, gateway)
@@ -149,13 +149,13 @@ func getGateway(virtualService *istio.VirtualService, k8sClient client.Client) (
 }
 
 // getLbService retrieves the kubernetes service referenced by an istio gateway
-func getLbService(gateway *istio.Gateway, k8sClient client.Client) (*corev1.Service, error) {
+func getLbService(ctx context.Context, gateway *istio.Gateway, k8sClient client.Reader) (*corev1.Service, error) {
 	gatewayServiceList := &corev1.ServiceList{}
 	opts := &client.ListOptions{
 		LabelSelector: labels.SelectorFromSet(gateway.Spec.Selector),
 	}
 
-	err := k8sClient.List(context.TODO(), gatewayServiceList, opts)
+	err := k8sClient.List(ctx, gatewayServiceList, opts)
 	if err != nil {
 		if errors.IsNotFound(err) {
 			log.Info().

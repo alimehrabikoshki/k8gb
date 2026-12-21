@@ -48,6 +48,8 @@ type Config struct {
 
 	ZoneDelegationRecoverySeconds int `env:"ZONE_DELEGATION_RECOVERY_SECONDS" optional:""  default:"3600" validate:"min=0" help:"delay between individual reconciliations when ZoneDelegation fails. If set to 0, reconciliation is only triggered at startup or when the ZoneDelegation changes."`
 
+	ZoneDelegationPublishRetrySeconds int `env:"ZONE_DELEGATION_PUBLISH_RETRY_SECONDS" optional:"" default:"5" validate:"min=1" help:"delay between checks while a ZoneDelegation waits for Gslb records; also the time limit for each Gslb reference lookup."`
+
 	NSRecordTTL int `env:"NS_RECORD_TTL" optional:"" default:"30" validate:"min=1" help:"TTL of the NS and respective glue record used by external DNS."`
 
 	K8gbNamespace string `env:"POD_NAMESPACE" optional:"" default:"k8gb" help:"namespace where k8gb pod is running"`

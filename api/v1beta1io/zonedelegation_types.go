@@ -45,10 +45,21 @@ type ZoneDelegationSpec struct {
 	DoFinalize bool `json:"doFinalize,omitempty"`
 }
 
+// ZoneDelegationPublished is the condition type that reports delegation publication to the DNS provider.
+const ZoneDelegationPublished = "Published"
+
 // ZoneDelegationStatus defines the observed state of ZoneDelegation
 type ZoneDelegationStatus struct {
 	// DNSServers lists the authoritative DNS servers for the delegated zone
 	DNSServers []DNSServer `json:"dnsServers,omitempty"`
+
+	// PublishedZone is the load-balanced zone last submitted successfully to the DNS provider.
+	PublishedZone string `json:"publishedZone,omitempty"`
+
+	// Conditions report publication progress, not whether parent DNS has applied the delegation.
+	// +listType=map
+	// +listMapKey=type
+	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
 // DNSServer represents a single DNS server for a zone delegation
@@ -67,6 +78,7 @@ type DNSServer struct {
 // +kubebuilder:printcolumn:name="LoadBalancedZone",type=string,JSONPath=`.spec.loadBalancedZone`
 // +kubebuilder:printcolumn:name="ParentZone",type=string,JSONPath=`.spec.parentZone`
 // +kubebuilder:printcolumn:name="NegTTL",type=integer,JSONPath=`.spec.dnsZoneNegTTL`
+// +kubebuilder:printcolumn:name="Published",type=string,JSONPath=`.status.conditions[?(@.type=="Published")].status`
 type ZoneDelegation struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -88,8 +100,8 @@ type ZoneDelegationList struct {
 // The names are compared label by label, so "app.notcloud.example.com" does not belong to "cloud.example.com".
 // An absolute name with a trailing root dot, such as "app.cloud.example.com.", is treated like its relative form.
 func (z *ZoneDelegation) containsHost(host string) bool {
-	host = strings.TrimSuffix(host, ".")
-	zone := strings.TrimSuffix(z.Spec.LoadBalancedZone, ".")
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	zone := strings.ToLower(strings.TrimSuffix(z.Spec.LoadBalancedZone, "."))
 	return host == zone || strings.HasSuffix(host, "."+zone)
 }
 

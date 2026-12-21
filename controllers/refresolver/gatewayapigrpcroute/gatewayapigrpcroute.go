@@ -41,8 +41,8 @@ type ReferenceResolver struct {
 }
 
 // NewReferenceResolver creates a new reference resolver capable of understanding `networking.gateway.api/v1` resources
-func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
-	grpcRouteList, err := getGslbGRPCRouteRef(gslb, k8sClient)
+func NewReferenceResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
+	grpcRouteList, err := getGslbGRPCRouteRef(ctx, gslb, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 	grpcRoute := grpcRouteList[0]
 
 	grpcRouteAdapter := NewGRPCRouteAdapter(&grpcRoute)
-	gateway, err := gatewayapi.GetGateway(grpcRouteAdapter, k8sClient)
+	gateway, err := gatewayapi.GetGateway(ctx, grpcRouteAdapter, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 }
 
 // getGslbGRPCRouteRef resolves a Gateway API GRPCRoute resource referenced by the Gslb spec
-func getGslbGRPCRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]gatewayapiv1.GRPCRoute, error) {
+func getGslbGRPCRouteRef(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]gatewayapiv1.GRPCRoute, error) {
 	query, err := queryopts.Get(gslb.Spec.ResourceRef, gslb.Namespace)
 	if err != nil {
 		return nil, err
@@ -74,7 +74,7 @@ func getGslbGRPCRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]g
 	switch query.Mode {
 	case queryopts.QueryModeGet:
 		var grpcRoute = gatewayapiv1.GRPCRoute{}
-		err = k8sClient.Get(context.TODO(), *query.GetKey, &grpcRoute)
+		err = k8sClient.Get(ctx, *query.GetKey, &grpcRoute)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -88,7 +88,7 @@ func getGslbGRPCRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]g
 
 	case queryopts.QueryModeList:
 		grpcRouteList := &gatewayapiv1.GRPCRouteList{}
-		err = k8sClient.List(context.TODO(), grpcRouteList, query.ListOpts...)
+		err = k8sClient.List(ctx, grpcRouteList, query.ListOpts...)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().

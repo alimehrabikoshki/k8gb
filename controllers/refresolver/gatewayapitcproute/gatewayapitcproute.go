@@ -42,8 +42,8 @@ type ReferenceResolver struct {
 }
 
 // NewReferenceResolver creates a new reference resolver capable of understanding `networking.gateway.api/v1` resources
-func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
-	tcpRouteList, err := getGslbTCPRouteRef(gslb, k8sClient)
+func NewReferenceResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
+	tcpRouteList, err := getGslbTCPRouteRef(ctx, gslb, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 
 	route := NewTCPRouteAdapter(&tcpRoute, gslb.Annotations[utils.HostnameAnnotation])
 
-	gateway, err := gatewayapi.GetGateway(route, k8sClient)
+	gateway, err := gatewayapi.GetGateway(ctx, route, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 }
 
 // getGslbTCPRouteRef resolves a Gateway API TCPRoute resource referenced by the Gslb spec
-func getGslbTCPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]gatewayapiv1alpha2.TCPRoute, error) {
+func getGslbTCPRouteRef(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]gatewayapiv1alpha2.TCPRoute, error) {
 	query, err := queryopts.Get(gslb.Spec.ResourceRef, gslb.Namespace)
 	if err != nil {
 		return nil, err
@@ -76,7 +76,7 @@ func getGslbTCPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]ga
 	switch query.Mode {
 	case queryopts.QueryModeGet:
 		var tcpRoute = gatewayapiv1alpha2.TCPRoute{}
-		err = k8sClient.Get(context.TODO(), *query.GetKey, &tcpRoute)
+		err = k8sClient.Get(ctx, *query.GetKey, &tcpRoute)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -90,7 +90,7 @@ func getGslbTCPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]ga
 
 	case queryopts.QueryModeList:
 		tcpRouteList := &gatewayapiv1alpha2.TCPRouteList{}
-		err = k8sClient.List(context.TODO(), tcpRouteList, query.ListOpts...)
+		err = k8sClient.List(ctx, tcpRouteList, query.ListOpts...)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().

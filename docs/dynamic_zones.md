@@ -96,6 +96,79 @@ status:
       address: 172.18.0.12
 ```
 
+## Publishing a New Zone
+Gslbs reconcile when a ZoneDelegation appears or its DNS servers change.
+Before this cluster's first publication of NS and glue records, k8gb checks
+that every resolved Gslb host in the zone has a DNSEndpoint record with at least
+one local or remote target. Missing records postpone initial publication.
+The controller retries every `k8gb.zoneDelegationPublishRetrySeconds`, with no
+timeout. An application with no targets anywhere can keep its zone pending.
+
+While waiting, the `Published` condition is `False`, with reason
+`WaitingForGslbRecords`. Its message lists up to 10 pending Gslbs; controller
+logs include the full list. Record-check errors use `RecordCheckFailed`, and
+initial DNS-provider errors use `PublicationFailed`.
+
+After the DNS provider accepts the delegation, k8gb sets `Published=True` and
+records the zone name in `status.publishedZone`. This records a successful
+submission, not confirmation that parent DNS has applied it. Later delegation
+and glue updates do not wait for application records, even if an application
+becomes unhealthy or a new Gslb has no records yet. A failed later update does
+not clear the publication marker. DNS-server address and TTL changes retain it.
+Changing `spec.loadBalancedZone` starts a fresh publication check.
+
+For example, Europe can join `cloud.example.com` while its local `shop` Pods
+start if its public record points to the healthy US application. After that,
+an unhealthy `payments` Gslb cannot block updates to Europe's CoreDNS glue.
+
+Inspect publication status with:
+
+```sh
+kubectl get zonedelegations
+kubectl describe zonedelegation cloud-example-com
+```
+
+Zone status and CoreDNS configuration are still updated while publication waits.
+k8gb does not wait for CoreDNS to load or serve the new zone. Responses before
+reload depend on the existing CoreDNS configuration.
+
+Gslbs using `resourceRef` and active legacy Gslbs are checked too.
+Gslbs whose references cannot be resolved, or cannot be looked up within the
+same interval, are left to their own reconciliation, because their hosts cannot
+be matched to a zone. Zones with no matching Gslb hosts publish without waiting. If a zone is processed before its Gslbs reach the
+operator's cache, it can therefore publish early. This check does not declare
+which Gslbs must arrive and does not guarantee safe ordering for simultaneous
+GitOps applies.
+
+### Explicit Publication Override
+
+To deliberately publish without checking Gslb records, set this annotation on
+the ZoneDelegation:
+
+```yaml
+metadata:
+  annotations:
+    k8gb.io/publish-despite-missing-records: "true"
+```
+
+Only the exact value `"true"` bypasses the check. For example, forcing
+publication while `shop.cloud.example.com` has no record can make resolvers
+cache `NXDOMAIN`, even if the application works in another cluster.
+After a successful overridden submission, the condition reason is
+`RecordCheckOverridden`, and a warning is logged.
+
+Remove the annotation after use so it does not bypass checks for a future zone
+name change. Removing it does not restart admission checks for the already
+published zone.
+
+### Upgrading Existing Zones
+
+Update the ZoneDelegation CRD before updating the operator so it retains
+`status.conditions` and `status.publishedZone`. Zones without publication status
+are checked once, even if their delegation was published by an older version.
+Use the explicit override if such a zone needs delegation updates while its
+application records are missing. `status.dnsServers` is not proof of publication.
+
 ## ZoneDelegation Cleanup (WIP)
 Use `doFinalize: false` when k8gb should not modify the parent DNS delegation during deletion; the controller only removes this cluster's local CoreDNS configuration.
 Use `doFinalize: true` when k8gb is allowed to remove the delegated zone from the parent DNS during cleanup.

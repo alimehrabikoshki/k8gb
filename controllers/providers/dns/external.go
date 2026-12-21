@@ -102,7 +102,9 @@ func (p *ExternalDNSProvider) removeGlueAFromDelegatedZone(ctx context.Context, 
 	delegationDNSEndpoint := &externaldnsApi.DNSEndpoint{}
 	selector := types.NamespacedName{Name: zone.GetZoneDelegation().GetExternalDNSEndpointName(), Namespace: p.config.K8gbNamespace}
 	if err := p.client.Get(ctx, selector, delegationDNSEndpoint); err != nil {
-		return err
+		// A zone that was never published has no delegation endpoint, so
+		// there is no glue record of this cluster to remove.
+		return client.IgnoreNotFound(err)
 	}
 
 	_, err := controllerutil.CreateOrPatch(ctx, p.client, delegationDNSEndpoint, func() error {

@@ -184,7 +184,7 @@ func (z *ZoneDelegationImpl) UpdateStatus(ctx context.Context, zd *v1beta1io.Zon
 		return current, nil
 	}
 
-	current.Status = desiredStatus
+	current.Status.DNSServers = desiredStatus.DNSServers
 	if err := z.client.Status().Update(ctx, current); err != nil {
 		return nil, fmt.Errorf("error updating zone delegation status: %w", err)
 	}

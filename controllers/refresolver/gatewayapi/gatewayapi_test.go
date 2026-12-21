@@ -184,7 +184,7 @@ func TestGetGateway(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// act
-			gateway, err := GetGateway(tt.route, cl)
+			gateway, err := GetGateway(t.Context(), tt.route, cl)
 
 			// assert
 			if tt.expectedError != "" {

@@ -43,13 +43,13 @@ type ReferenceResolver struct {
 }
 
 // NewReferenceResolver creates a new reference resolver capable of understanding Gateway API TLSRoute resources
-func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
+func NewReferenceResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
 	apiVersion := gslb.Spec.ResourceRef.APIVersion
 
 	var tlsRouteAdapter gatewayapi.RouteAdapter
 	switch apiVersion {
 	case "gateway.networking.k8s.io/v1":
-		tlsRouteList, err := getGslbTLSRouteRefV1(gslb, k8sClient)
+		tlsRouteList, err := getGslbTLSRouteRefV1(ctx, gslb, k8sClient)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +59,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 		tlsRoute := tlsRouteList[0]
 		tlsRouteAdapter = NewTLSRouteAdapterV1(&tlsRoute)
 	case "gateway.networking.k8s.io/v1alpha2":
-		tlsRouteList, err := getGslbTLSRouteRefV1Alpha2(gslb, k8sClient)
+		tlsRouteList, err := getGslbTLSRouteRefV1Alpha2(ctx, gslb, k8sClient)
 		if err != nil {
 			return nil, err
 		}
@@ -69,7 +69,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 		tlsRoute := tlsRouteList[0]
 		tlsRouteAdapter = NewTLSRouteAdapterV1Alpha2(&tlsRoute)
 	case "gateway.networking.k8s.io/v1alpha3":
-		tlsRouteList, err := getGslbTLSRouteRefV1Alpha3(gslb, k8sClient)
+		tlsRouteList, err := getGslbTLSRouteRefV1Alpha3(ctx, gslb, k8sClient)
 		if err != nil {
 			return nil, err
 		}
@@ -82,7 +82,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 		return nil, fmt.Errorf("unsupported TLSRoute API version %q", apiVersion)
 	}
 
-	gateway, err := gatewayapi.GetGateway(tlsRouteAdapter, k8sClient)
+	gateway, err := gatewayapi.GetGateway(ctx, tlsRouteAdapter, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -94,10 +94,11 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 }
 
 // getGslbTLSRouteRefV1 resolves a Gateway API TLSRoute resource (v1) referenced by the Gslb spec
-func getGslbTLSRouteRefV1(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]gatewayapiv1.TLSRoute, error) {
+func getGslbTLSRouteRefV1(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]gatewayapiv1.TLSRoute, error) {
 	tlsRoute := &gatewayapiv1.TLSRoute{}
 	tlsRouteList := &gatewayapiv1.TLSRouteList{}
 	return getGslbTLSRouteRef(
+		ctx,
 		gslb,
 		k8sClient,
 		tlsRoute,
@@ -108,10 +109,11 @@ func getGslbTLSRouteRefV1(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]
 }
 
 // getGslbTLSRouteRefV1Alpha2 resolves a Gateway API TLSRoute resource (v1alpha2) referenced by the Gslb spec
-func getGslbTLSRouteRefV1Alpha2(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]gatewayapiv1alpha2.TLSRoute, error) {
+func getGslbTLSRouteRefV1Alpha2(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]gatewayapiv1alpha2.TLSRoute, error) {
 	tlsRoute := &gatewayapiv1alpha2.TLSRoute{}
 	tlsRouteList := &gatewayapiv1alpha2.TLSRouteList{}
 	return getGslbTLSRouteRef(
+		ctx,
 		gslb,
 		k8sClient,
 		tlsRoute,
@@ -122,10 +124,11 @@ func getGslbTLSRouteRefV1Alpha2(gslb *k8gbv1beta1io.Gslb, k8sClient client.Clien
 }
 
 // getGslbTLSRouteRefV1Alpha3 resolves a Gateway API TLSRoute resource (v1alpha3) referenced by the Gslb spec
-func getGslbTLSRouteRefV1Alpha3(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]gatewayapiv1alpha3.TLSRoute, error) {
+func getGslbTLSRouteRefV1Alpha3(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]gatewayapiv1alpha3.TLSRoute, error) {
 	tlsRoute := &gatewayapiv1alpha3.TLSRoute{}
 	tlsRouteList := &gatewayapiv1alpha3.TLSRouteList{}
 	return getGslbTLSRouteRef(
+		ctx,
 		gslb,
 		k8sClient,
 		tlsRoute,
@@ -136,8 +139,9 @@ func getGslbTLSRouteRefV1Alpha3(gslb *k8gbv1beta1io.Gslb, k8sClient client.Clien
 }
 
 func getGslbTLSRouteRef[T any](
+	ctx context.Context,
 	gslb *k8gbv1beta1io.Gslb,
-	k8sClient client.Client,
+	k8sClient client.Reader,
 	tlsRoute client.Object,
 	tlsRouteList client.ObjectList,
 	getTLSRoute func() T,
@@ -150,7 +154,7 @@ func getGslbTLSRouteRef[T any](
 
 	switch query.Mode {
 	case queryopts.QueryModeGet:
-		err = k8sClient.Get(context.TODO(), *query.GetKey, tlsRoute)
+		err = k8sClient.Get(ctx, *query.GetKey, tlsRoute)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -163,7 +167,7 @@ func getGslbTLSRouteRef[T any](
 		return []T{getTLSRoute()}, nil
 
 	case queryopts.QueryModeList:
-		err = k8sClient.List(context.TODO(), tlsRouteList, query.ListOpts...)
+		err = k8sClient.List(ctx, tlsRouteList, query.ListOpts...)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().

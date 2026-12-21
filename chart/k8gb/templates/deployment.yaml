@@ -84,6 +84,8 @@ spec:
               value: {{ quote .Values.k8gb.zoneDelegationReconcileRequeueSeconds }}
             - name: ZONE_DELEGATION_RECOVERY_SECONDS
               value: {{ quote .Values.k8gb.zoneDelegationRecoverySeconds }}
+            - name: ZONE_DELEGATION_PUBLISH_RETRY_SECONDS
+              value: {{ quote .Values.k8gb.zoneDelegationPublishRetrySeconds }}
             - name: NS_RECORD_TTL
               value: {{ quote .Values.k8gb.nsRecordTTL }}
             {{- if .Values.infoblox.enabled }}

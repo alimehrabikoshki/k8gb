@@ -29,6 +29,9 @@ const ExposedHostnamesAnnotation = "k8gb.io/exposed-hostnames"
 // HostnameAnnotation is the annotation key for the hostname of the application
 const HostnameAnnotation = "k8gb.io/hostname"
 
+// PublishDespiteMissingRecordsAnnotation bypasses the initial Gslb record check.
+const PublishDespiteMissingRecordsAnnotation = "k8gb.io/publish-despite-missing-records"
+
 // MergeAnnotations adds or updates annotations from source to target and returns merge
 func MergeAnnotations(target map[string]string, source map[string]string, controlledAnnotations ...string) map[string]string {
 	if target == nil {

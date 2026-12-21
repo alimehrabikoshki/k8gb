@@ -41,8 +41,8 @@ type ReferenceResolver struct {
 }
 
 // NewReferenceResolver creates a reference resolver capable of understanding referenced ingresses.networking.k8s.io resources
-func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
-	ingressList, err := getGslbIngressRef(gslb, k8sClient)
+func NewReferenceResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
+	ingressList, err := getGslbIngressRef(ctx, gslb, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 }
 
 // getGslbIngressRef resolves a Kubernetes Ingress resource referenced by the Gslb spec
-func getGslbIngressRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]netv1.Ingress, error) {
+func getGslbIngressRef(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]netv1.Ingress, error) {
 	query, err := queryopts.Get(gslb.Spec.ResourceRef, gslb.Namespace)
 	if err != nil {
 		return nil, err
@@ -71,7 +71,7 @@ func getGslbIngressRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]net
 	switch query.Mode {
 	case queryopts.QueryModeGet:
 		var ing = netv1.Ingress{}
-		err = k8sClient.Get(context.TODO(), *query.GetKey, &ing)
+		err = k8sClient.Get(ctx, *query.GetKey, &ing)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -85,7 +85,7 @@ func getGslbIngressRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]net
 
 	case queryopts.QueryModeList:
 		var ingList netv1.IngressList
-		err = k8sClient.List(context.TODO(), &ingList, query.ListOpts...)
+		err = k8sClient.List(ctx, &ingList, query.ListOpts...)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -101,8 +101,8 @@ func getGslbIngressRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]net
 }
 
 // NewEmbeddedResolver creates a reference resolver capable of understanding embedded ingresses.networking.k8s.io resources
-func NewEmbeddedResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
-	ingressEmbedded, err := getGslbIngressEmbedded(gslb, k8sClient)
+func NewEmbeddedResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
+	ingressEmbedded, err := getGslbIngressEmbedded(ctx, gslb, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func NewEmbeddedResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*Re
 }
 
 // getGslbIngressEmbedded resolves a Kubernetes Ingress resource embedded in the Gslb spec
-func getGslbIngressEmbedded(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*netv1.Ingress, error) {
+func getGslbIngressEmbedded(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*netv1.Ingress, error) {
 	if reflect.DeepEqual(gslb.Spec.Ingress, k8gbv1beta1io.IngressSpec{}) {
 		log.Info().
 			Str("gslb", gslb.Name).
@@ -129,7 +129,7 @@ func getGslbIngressEmbedded(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (
 		Namespace: gslb.Namespace,
 	}
 	ingress := &netv1.Ingress{}
-	err := k8sClient.Get(context.TODO(), nn, ingress)
+	err := k8sClient.Get(ctx, nn, ingress)
 	if err != nil {
 		if errors.IsNotFound(err) {
 			log.Warn().
@@ -147,6 +147,9 @@ func (rr *ReferenceResolver) GetServers() ([]*k8gbv1beta1io.Server, error) {
 	servers := []*k8gbv1beta1io.Server{}
 
 	for _, rule := range rr.ingress.Spec.Rules {
+		if rule.HTTP == nil {
+			return nil, fmt.Errorf("ingress rule for host %q has no HTTP configuration", rule.Host)
+		}
 		server := &k8gbv1beta1io.Server{
 			Host:     rule.Host,
 			Services: []*k8gbv1beta1io.NamespacedName{},

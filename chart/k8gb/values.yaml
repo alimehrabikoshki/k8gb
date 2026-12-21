@@ -60,6 +60,8 @@ k8gb:
   zoneDelegationReconcileRequeueSeconds: 300
   # -- ZoneDelegation reconcile recovery time in seconds
   zoneDelegationRecoverySeconds: 60
+  # -- Delay in seconds between checks while a ZoneDelegation waits for Gslb records; also limits each Gslb reference lookup
+  zoneDelegationPublishRetrySeconds: 5
   # -- TTL of the NS and respective glue record used by external DNS
   nsRecordTTL: 30
 

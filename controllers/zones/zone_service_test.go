@@ -273,6 +273,12 @@ func TestUpdateStatus(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			test.zoneDelegation.Status.PublishedZone = test.zoneDelegation.Spec.LoadBalancedZone
+			test.zoneDelegation.Status.Conditions = []metav1.Condition{{
+				Type: v1beta1io.ZoneDelegationPublished, Status: metav1.ConditionTrue,
+				Reason: "PublicationSucceeded", Message: "Delegation submitted to DNS provider",
+				LastTransitionTime: metav1.Now(),
+			}}
 
 			ctrl := gomock.NewController(t)
 			defer ctrl.Finish()
@@ -295,12 +301,14 @@ func TestUpdateStatus(t *testing.T) {
 				assert.True(t, equalDNSServers(test.expectedStatus, zd.Status.DNSServers))
 				return nil
 			}).AnyTimes()
-			_, err := NewZoneDelegationImpl(cl, nil, test.config, ips).UpdateStatus(context.TODO(), test.zoneDelegation)
+			updated, err := NewZoneDelegationImpl(cl, nil, test.config, ips).UpdateStatus(context.TODO(), test.zoneDelegation)
 			if test.expectedError {
 				assert.Error(t, err)
 				return
 			}
 			assert.NoError(t, err)
+			assert.Equal(t, test.zoneDelegation.Status.PublishedZone, updated.Status.PublishedZone)
+			assert.Equal(t, test.zoneDelegation.Status.Conditions, updated.Status.Conditions)
 		})
 	}
 }

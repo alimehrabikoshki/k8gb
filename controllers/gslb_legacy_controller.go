@@ -41,6 +41,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	externaldnsApi "sigs.k8s.io/external-dns/apis/v1alpha1"
@@ -104,7 +105,7 @@ func (r *LegacyGslbReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 	}
 
-	refResolver, err := refresolver.New(gslb, r.Client)
+	refResolver, err := refresolver.New(ctx, gslb, r.Client)
 	if err != nil {
 		m.IncrementError(gslb)
 		return result.RequeueError(fmt.Errorf("error resolving references (%s)", err))
@@ -287,10 +288,12 @@ func serversIOToLegacy(in []*k8gbv1beta1io.Server) []*k8gbv1beta1.Server {
 
 func (r *LegacyGslbReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	r.Recorder = mgr.GetEventRecorderFor("legacy-gslb-controller")
+	zoneDelegationMapHandler := zoneDelegationHandler(r.Logger, mgr.GetClient(), &k8gbv1beta1.GslbList{})
 	return ctrl.NewControllerManagedBy(mgr).
 		Named("legacy-gslb-controller").
 		For(&k8gbv1beta1.Gslb{}).
 		Owns(&netv1.Ingress{}).
 		Owns(&externaldnsApi.DNSEndpoint{}).
+		Watches(&k8gbv1beta1io.ZoneDelegation{}, zoneDelegationMapHandler, builder.WithPredicates(zoneDelegationChanged())).
 		Complete(r)
 }

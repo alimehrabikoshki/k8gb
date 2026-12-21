@@ -180,3 +180,22 @@ func TestMain(m *testing.M) {
 	scheme.Scheme.AddKnownTypes(schema.GroupVersion{Group: "externaldns.k8s.io", Version: "v1alpha1"}, &externaldnsApi.DNSEndpoint{})
 	os.Exit(m.Run())
 }
+
+func TestFinalizeGlueOfZoneThatWasNeverPublished(t *testing.T) {
+	ctx := context.TODO()
+	config := resolver.Config{K8gbNamespace: "k8gb", NSRecordTTL: 60, ClusterGeoTag: "eu", ExtClustersGeoTagsRaw: []string{"eu", "us"}}
+	zone := &v1beta1io.ZoneDelegation{
+		Spec: v1beta1io.ZoneDelegationSpec{LoadBalancedZone: "cloud.example.com", ParentZone: "example.com", DNSZoneNegTTL: 60},
+	}
+	ctrl := gomock.NewController(t)
+	resolverSvc := ipresolver.NewMockResolver(ctrl)
+	resolverSvc.EXPECT().GetExposedIPs(gomock.Any()).Return(&ipresolver.Resolved{IPs: []string{"10.0.0.1"}}, nil)
+	detail, err := zones.NewZoneDelegationWrapper(zone, &config, resolverSvc).GetDetail(ctx)
+	assert.NoError(t, err)
+
+	// No delegation endpoint exists, because the zone was never published.
+	// There is no glue record of this cluster to remove, so this is no error.
+	provider := NewExternalDNS(ctx, fake.NewClientBuilder().WithScheme(scheme.Scheme).Build(), config)
+	result := provider.Finalize(detail, false)
+	assert.False(t, result.HasError(), "a missing delegation endpoint must not block the removal of the zone")
+}

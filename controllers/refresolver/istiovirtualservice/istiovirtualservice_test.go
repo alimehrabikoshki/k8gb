@@ -83,7 +83,7 @@ func TestGetGateway(t *testing.T) {
 
 			// act
 			var found *istio.Gateway
-			require.NotPanics(t, func() { found, err = getGateway(vs, cl) })
+			require.NotPanics(t, func() { found, err = getGateway(t.Context(), vs, cl) })
 
 			// assert
 			if test.expectedError {

@@ -42,8 +42,8 @@ type ReferenceResolver struct {
 }
 
 // NewReferenceResolver creates a new reference resolver capable of understanding `networking.gateway.api/v1` resources
-func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*ReferenceResolver, error) {
-	udpRouteList, err := getGslbUDPRouteRef(gslb, k8sClient)
+func NewReferenceResolver(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) (*ReferenceResolver, error) {
+	udpRouteList, err := getGslbUDPRouteRef(ctx, gslb, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 
 	route := NewUDPRouteAdapter(&udpRoute, gslb.Annotations[utils.HostnameAnnotation])
 
-	gateway, err := gatewayapi.GetGateway(route, k8sClient)
+	gateway, err := gatewayapi.GetGateway(ctx, route, k8sClient)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func NewReferenceResolver(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) (*R
 }
 
 // getGslbUDPRouteRef resolves a Gateway API UDPRoute resource referenced by the Gslb spec
-func getGslbUDPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]gatewayapiv1alpha2.UDPRoute, error) {
+func getGslbUDPRouteRef(ctx context.Context, gslb *k8gbv1beta1io.Gslb, k8sClient client.Reader) ([]gatewayapiv1alpha2.UDPRoute, error) {
 	query, err := queryopts.Get(gslb.Spec.ResourceRef, gslb.Namespace)
 	if err != nil {
 		return nil, err
@@ -76,7 +76,7 @@ func getGslbUDPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]ga
 	switch query.Mode {
 	case queryopts.QueryModeGet:
 		var udpRoute = gatewayapiv1alpha2.UDPRoute{}
-		err = k8sClient.Get(context.TODO(), *query.GetKey, &udpRoute)
+		err = k8sClient.Get(ctx, *query.GetKey, &udpRoute)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
@@ -90,7 +90,7 @@ func getGslbUDPRouteRef(gslb *k8gbv1beta1io.Gslb, k8sClient client.Client) ([]ga
 
 	case queryopts.QueryModeList:
 		udpRouteList := &gatewayapiv1alpha2.UDPRouteList{}
-		err = k8sClient.List(context.TODO(), udpRouteList, query.ListOpts...)
+		err = k8sClient.List(ctx, udpRouteList, query.ListOpts...)
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.Info().
